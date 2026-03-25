@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Weekly Workout Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800;900&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0c0c0e;
+  --surface: #131318;
+  --surface2: #1c1c24;
+  --surface3: #22222c;
+  --border: rgba(255,255,255,0.06);
+  --border2: rgba(255,255,255,0.10);
+  --text: #f0f0f4;
+  --muted: #52526a;
+  --accent: #d4ff00;
+  --accent-dim: rgba(212,255,0,0.12);
+  --day-c: #d4ff00;
+  --day-r: 212,255,0;
+  --font-head: 'Barlow Condensed', sans-serif;
+  --font-body: 'DM Sans', sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* noise grain overlay */
+body::after {
+  content: '';
+  position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: .025;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+  background-size: 200px;
+}
+
+/* side accent stripe */
+body::before {
+  content: '';
+  position: fixed; top: 0; left: 0; width: 3px; height: 100vh; z-index: 10;
+  background: linear-gradient(to bottom, transparent, var(--day-c), transparent);
+  opacity: .5; pointer-events: none; transition: background .4s;
+}
+
+/* ── WRAPPER ── */
+.wrap { position: relative; z-index: 1; max-width: 860px; margin: 0 auto; padding: 40px 20px 100px; }
+
+/* ── HEADER ── */
+.header { margin-bottom: 44px; }
+.header-top { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 6px; }
+.eyebrow {
+  font-family: var(--font-head); font-size: 13px; font-weight: 700;
+  letter-spacing: 4px; text-transform: uppercase; color: var(--day-c);
+  opacity: .7;
+}
+.today-badge {
+  font-family: var(--font-body); font-size: 12px; font-weight: 600;
+  color: var(--muted); padding: 4px 12px; border-radius: 100px;
+  border: 1px solid var(--border2); background: var(--surface);
+}
+.header h1 {
+  font-family: var(--font-head); font-size: clamp(52px, 10vw, 88px);
+  font-weight: 900; line-height: .95; letter-spacing: -1px; color: #fff;
+  text-transform: uppercase; margin-bottom: 12px;
+}
+.header h1 em { font-style: normal; color: var(--day-c); transition: color .4s; }
+.header p {
+  font-size: 14px; color: var(--muted); font-weight: 500; max-width: 400px; line-height: 1.6;
+}
+
+/* ── WEEK STRIP ── */
+.week-strip {
+  display: grid; grid-template-columns: repeat(7, 1fr);
+  gap: 6px; margin-bottom: 36px;
+}
+.week-btn {
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  padding: 12px 4px; border-radius: 12px; cursor: pointer;
+  border: 1.5px solid var(--border); background: var(--surface);
+  font-family: var(--font-body); transition: all .2s;
+}
+.week-btn .wb-day { font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); transition: color .2s; }
+.week-btn .wb-icon { font-size: 20px; line-height: 1; }
+.week-btn .wb-muscle { font-size: 9px; font-weight: 600; color: #2a2a36; transition: color .2s; text-align: center; }
+.week-btn:hover { border-color: var(--border2); }
+.week-btn.active {
+  border-color: var(--day-c);
+  background: rgba(var(--day-r), .07);
+  box-shadow: 0 0 20px rgba(var(--day-r), .12);
+}
+.week-btn.active .wb-day { color: var(--day-c); }
+.week-btn.active .wb-muscle { color: rgba(var(--day-r), .5); }
+
+/* ── PROGRESS ── */
+.prog-wrap { margin-bottom: 32px; }
+.prog-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.prog-label { font-size: 12px; font-weight: 700; color: var(--muted); letter-spacing: .5px; text-transform: uppercase; }
+.prog-pct { font-family: var(--font-head); font-size: 22px; font-weight: 900; color: var(--day-c); letter-spacing: -1px; }
+.prog-track { height: 3px; background: var(--surface2); border-radius: 100px; overflow: hidden; }
+.prog-fill { height: 100%; background: var(--day-c); border-radius: 100px; transition: width .6s cubic-bezier(.4,0,.2,1); box-shadow: 0 0 8px rgba(var(--day-r),.5); }
+
+/* ── SESSION HERO ── */
+.session-hero {
+  display: flex; align-items: center; gap: 20px;
+  padding: 24px 28px; border-radius: 16px; margin-bottom: 28px;
+  background: var(--surface); border: 1px solid rgba(var(--day-r),.18);
+  position: relative; overflow: hidden;
+}
+.session-hero::before {
+  content: attr(data-num);
+  position: absolute; right: -10px; top: 50%; transform: translateY(-50%);
+  font-family: var(--font-head); font-size: 120px; font-weight: 900;
+  color: rgba(var(--day-r),.04); line-height: 1; pointer-events: none; user-select: none;
+  letter-spacing: -4px;
+}
+.hero-icon { font-size: 36px; flex-shrink: 0; }
+.hero-text { flex: 1; }
+.hero-muscle {
+  font-family: var(--font-head); font-size: 32px; font-weight: 900;
+  text-transform: uppercase; color: #fff; letter-spacing: .5px; line-height: 1;
+}
+.hero-day { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 2px; margin-bottom: 2px; }
+.hero-tags { display: flex; gap: 8px; margin-top: 10px; }
+.hero-tag {
+  padding: 4px 12px; border-radius: 6px; font-size: 11px; font-weight: 700;
+  background: rgba(var(--day-r),.1); border: 1px solid rgba(var(--day-r),.2);
+  color: var(--day-c); font-family: var(--font-head); letter-spacing: .5px;
+}
+
+/* ── EXERCISE LIST ── */
+.ex-list { display: flex; flex-direction: column; gap: 12px; }
+
+/* ── EXERCISE CARD ── */
+.ex-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 16px; overflow: hidden;
+  transition: border-color .3s;
+  animation: slideIn .35s both;
+}
+@keyframes slideIn { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
+.ex-card:nth-child(1) { animation-delay:.04s }
+.ex-card:nth-child(2) { animation-delay:.08s }
+.ex-card:nth-child(3) { animation-delay:.12s }
+.ex-card:nth-child(4) { animation-delay:.16s }
+.ex-card:nth-child(5) { animation-delay:.20s }
+.ex-card:nth-child(6) { animation-delay:.24s }
+.ex-card:nth-child(7) { animation-delay:.28s }
+.ex-card:nth-child(8) { animation-delay:.32s }
+
+.ex-card.done { border-color: rgba(var(--day-r),.3); }
+
+.ex-header {
+  display: flex; align-items: center; gap: 14px;
+  padding: 16px 18px; cursor: pointer;
+  transition: background .15s; user-select: none;
+}
+.ex-header:hover { background: rgba(255,255,255,.015); }
+
+/* thumbnail */
+.ex-thumb {
+  width: 52px; height: 52px; border-radius: 10px; flex-shrink: 0;
+  background: #fff; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  border: 1px solid rgba(255,255,255,.08);
+  position: relative;
+}
+.ex-thumb img { width: 100%; height: 100%; object-fit: contain; }
+.ex-thumb .thumb-spin {
+  width: 16px; height: 16px; border-radius: 50%;
+  border: 2px solid #eee; border-top-color: var(--day-c);
+  animation: spin .8s linear infinite;
+}
+.ex-thumb .thumb-icon { font-size: 22px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.ex-num-badge {
+  width: 30px; height: 30px; border-radius: 8px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-head); font-size: 15px; font-weight: 900;
+  background: rgba(var(--day-r),.08); color: var(--day-c);
+  border: 1px solid rgba(var(--day-r),.18); transition: all .25s;
+}
+.ex-card.done .ex-num-badge { background: var(--day-c); color: #000; border-color: var(--day-c); }
+
+.ex-title-wrap { flex: 1; min-width: 0; }
+.ex-name {
+  font-size: 15px; font-weight: 700; color: var(--text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ex-meta { font-size: 11px; color: var(--muted); font-weight: 500; margin-top: 2px; }
+
+.ex-chevron {
+  width: 28px; height: 28px; border-radius: 7px; flex-shrink: 0;
+  background: var(--surface2); color: var(--muted);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; transition: transform .3s, background .2s;
+}
+.ex-card.open .ex-chevron { transform: rotate(180deg); background: rgba(var(--day-r),.1); color: var(--day-c); }
+
+/* ── EXPANDED BODY ── */
+.ex-body {
+  max-height: 0; overflow: hidden;
+  transition: max-height .42s cubic-bezier(.4,0,.2,1);
+  border-top: 1px solid transparent; transition: max-height .42s cubic-bezier(.4,0,.2,1), border-color .3s;
+}
+.ex-card.open .ex-body { max-height: 960px; border-color: var(--border); }
+
+/* IMAGE PANEL — white bg */
+.img-panel {
+  background: #fff; margin: 18px 18px 0;
+  border-radius: 12px; overflow: hidden;
+  min-height: 72px; position: relative;
+  display: flex; align-items: center; justify-content: center;
+  border: 1px solid rgba(0,0,0,.06);
+}
+.img-panel .img-state {
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  padding: 24px; color: #bbb; font-size: 12px; font-weight: 600; font-family: var(--font-body);
+}
+.panel-spin {
+  width: 28px; height: 28px; border-radius: 50%;
+  border: 3px solid #eee; border-top-color: #555;
+  animation: spin .85s linear infinite;
+}
+.img-panel img {
+  width: 100%; max-height: 280px; object-fit: contain;
+  display: block; background: #fff;
+}
+
+/* Carousel */
+.carousel-wrap { position: relative; width: 100%; }
+.carousel-wrap img { width: 100%; max-height: 280px; object-fit: contain; background: #fff; display: block; }
+.carr-btns { position: absolute; top: 50%; left: 0; right: 0; transform: translateY(-50%); display: flex; justify-content: space-between; padding: 0 10px; pointer-events: none; }
+.carr-btn {
+  width: 32px; height: 32px; border-radius: 8px; border: none;
+  background: rgba(0,0,0,.18); color: #444; font-size: 16px;
+  cursor: pointer; pointer-events: all; transition: background .2s;
+  display: flex; align-items: center; justify-content: center; backdrop-filter: blur(4px);
+}
+.carr-btn:hover { background: rgba(0,0,0,.35); }
+.carr-dots { display: flex; justify-content: center; gap: 5px; padding: 8px 0; background: #fff; }
+.carr-dot { width: 6px; height: 6px; border-radius: 50%; background: #ddd; border: none; cursor: pointer; transition: all .2s; }
+.carr-dot.on { background: #555; width: 16px; border-radius: 3px; }
+
+.img-credit {
+  background: #f7f7f7; padding: 7px 14px;
+  font-size: 10px; color: #aaa; font-weight: 600;
+  display: flex; justify-content: space-between; align-items: center;
+  border-top: 1px solid #eee; font-family: var(--font-body);
+}
+.img-credit a { color: #bbb; text-decoration: none; }
+.img-credit a:hover { color: #777; }
+
+/* ── SETS TABLE ── */
+.sets-section { padding: 16px 18px 18px; }
+.sets-head {
+  display: grid; grid-template-columns: 38px 1fr 1fr 38px;
+  gap: 8px; padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+  font-size: 10px; font-weight: 700; letter-spacing: 1.5px;
+  text-transform: uppercase; color: var(--muted); margin-bottom: 8px;
+}
+.set-row {
+  display: grid; grid-template-columns: 38px 1fr 1fr 38px;
+  gap: 8px; align-items: center; padding: 7px 0;
+  border-bottom: 1px solid rgba(255,255,255,.025);
+  border-radius: 6px; transition: background .15s;
+}
+.set-row:last-of-type { border-bottom: none; }
+.set-row.done-row { background: rgba(var(--day-r),.04); padding-left: 6px; border-bottom: 1px solid transparent; }
+.set-n { font-family: var(--font-head); font-size: 16px; font-weight: 900; color: var(--day-c); }
+.set-inp {
+  background: var(--surface2); border: 1.5px solid var(--border);
+  border-radius: 9px; padding: 9px 10px;
+  font-family: var(--font-head); font-size: 16px; font-weight: 700; letter-spacing: .5px;
+  color: #fff; text-align: center; width: 100%; outline: none;
+  transition: border-color .2s, box-shadow .2s; -moz-appearance: textfield;
+}
+.set-inp::-webkit-inner-spin-button, .set-inp::-webkit-outer-spin-button { -webkit-appearance: none; }
+.set-inp::placeholder { color: #2e2e3e; font-size: 13px; letter-spacing: 0; }
+.set-inp:focus { border-color: rgba(var(--day-r),.45); box-shadow: 0 0 0 3px rgba(var(--day-r),.07); }
+.check-btn {
+  width: 34px; height: 34px; border-radius: 9px; border: 1.5px solid var(--border);
+  background: var(--surface2); color: #2e2e3e; font-size: 15px;
+  cursor: pointer; transition: all .2s;
+  display: flex; align-items: center; justify-content: center;
+}
+.check-btn.checked { background: var(--day-c); color: #000; border-color: var(--day-c); box-shadow: 0 0 14px rgba(var(--day-r),.35); }
+
+.prev-log {
+  margin-top: 14px; padding: 10px 14px; border-radius: 9px;
+  background: rgba(255,255,255,.02); border: 1px dashed rgba(255,255,255,.06);
+  font-size: 11px; color: var(--muted); font-weight: 600;
+}
+.prev-log strong { color: rgba(var(--day-r),.6); }
+
+/* ── REST DAY ── */
+.rest-wrap {
+  text-align: center; padding: 80px 24px;
+  background: var(--surface); border-radius: 16px;
+  border: 1px dashed var(--border);
+}
+.rest-wrap .rest-icon { font-size: 52px; display: block; animation: bob 3s ease-in-out infinite; margin-bottom: 16px; }
+@keyframes bob { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-8px)} }
+.rest-wrap h2 { font-family: var(--font-head); font-size: 36px; font-weight: 900; text-transform: uppercase; color: #fff; margin-bottom: 8px; }
+.rest-wrap p { color: var(--muted); font-size: 14px; line-height: 1.7; }
+
+/* ── BOTTOM BAR ── */
+.bottom-bar {
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 100;
+  background: rgba(12,12,14,.88); backdrop-filter: blur(24px) saturate(180%);
+  border-top: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: center;
+  gap: 10px; padding: 12px 20px 20px;
+}
+.btn-save {
+  padding: 13px 40px; border-radius: 12px; border: none;
+  background: var(--day-c); color: #000;
+  font-family: var(--font-head); font-size: 17px; font-weight: 900;
+  letter-spacing: 1px; text-transform: uppercase; cursor: pointer;
+  transition: all .2s; box-shadow: 0 0 24px rgba(var(--day-r),.2);
+}
+.btn-save:hover { transform: translateY(-2px); box-shadow: 0 6px 32px rgba(var(--day-r),.35); }
+.btn-reset {
+  padding: 13px 22px; border-radius: 12px;
+  border: 1.5px solid var(--border2); background: transparent;
+  color: var(--muted); font-family: var(--font-head); font-size: 16px;
+  font-weight: 700; letter-spacing: .5px; text-transform: uppercase;
+  cursor: pointer; transition: all .2s;
+}
+.btn-reset:hover { border-color: rgba(255,80,80,.35); color: rgba(255,80,80,.7); }
+
+/* ── TOAST ── */
+.toast {
+  position: fixed; top: 20px; left: 50%; transform: translateX(-50%) translateY(-80px);
+  background: var(--day-c); color: #000;
+  padding: 11px 26px; border-radius: 100px;
+  font-family: var(--font-head); font-size: 15px; font-weight: 900; letter-spacing: .5px;
+  z-index: 9999; transition: transform .38s cubic-bezier(.34,1.56,.64,1);
+  white-space: nowrap; pointer-events: none;
+}
+.toast.show { transform: translateX(-50%) translateY(0); }
+
+@media (max-width: 600px) {
+  .week-strip { grid-template-columns: repeat(4, 1fr); }
+  .sets-head, .set-row { grid-template-columns: 32px 1fr 1fr 34px; gap: 6px; }
+  .session-hero { padding: 18px 20px; }
+  .session-hero::before { font-size: 80px; }
+}
+@media (max-width: 400px) {
+  .week-strip { grid-template-columns: repeat(4, 1fr); }
+}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="header">
+    <div class="header-top">
+      <div class="eyebrow">Weekly Training Program</div>
+      <div class="today-badge" id="todayBadge">—</div>
+    </div>
+    <h1>LIFT<br><em id="accentWord">HEAVY</em></h1>
+    <p>Log every set — weight &amp; reps. Images load automatically when you open a movement.</p>
+  </header>
+
+  <div class="week-strip" id="weekStrip"></div>
+
+  <div class="prog-wrap">
+    <div class="prog-head">
+      <span class="prog-label">Session Progress</span>
+      <span class="prog-pct" id="progPct">0%</span>
+    </div>
+    <div class="prog-track"><div class="prog-fill" id="progFill" style="width:0%"></div></div>
+  </div>
+
+  <div id="dayContent"></div>
+</div>
+
+<div class="bottom-bar">
+  <button class="btn-save" onclick="saveSession()">Save Session</button>
+  <button class="btn-reset" onclick="resetDay()">Reset Day</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ══════════════════════════
+   DATA
+══════════════════════════ */
+const DAYS = [
+  {
+    id:'sat', label:'SAT', full:'Saturday', muscle:'Chest', icon:'💪',
+    color:'#FF4D6D', rgb:'255,77,109', accent:'PUSH',
+    ex:[
+      {n:'Barbell Bench Press',     sets:4, wid:192},
+      {n:'Dumbbell Bench Press',    sets:4, wid:null,  q:'dumbbell bench press'},
+      {n:'Incline Barbell Press',   sets:3, wid:null,  q:'incline barbell bench press'},
+      {n:'Decline Bench Press',     sets:3, wid:null,  q:'decline bench press'},
+      {n:'Dumbbell Fly',            sets:3, wid:null,  q:'dumbbell flyes'},
+      {n:'Cable Crossover',         sets:3, wid:null,  q:'cable crossover chest'},
+      {n:'Push-Up (Weighted)',      sets:4, wid:35,    q:'push up'},
+      {n:'Chest Dip',               sets:3, wid:37,    q:'dips chest'},
+    ]
+  },
+  {
+    id:'sun', label:'SUN', full:'Sunday', muscle:'Back', icon:'🏋️',
+    color:'#00C2FF', rgb:'0,194,255', accent:'PULL',
+    ex:[
+      {n:'Deadlift',                sets:4, wid:29},
+      {n:'Barbell Bent-Over Row',   sets:4, wid:63,    q:'barbell row'},
+      {n:'Lat Pulldown',            sets:4, wid:102},
+      {n:'Seated Cable Row',        sets:3, wid:null,  q:'seated cable row'},
+      {n:'Single-Arm Dumbbell Row', sets:3, wid:null,  q:'dumbbell row'},
+      {n:'Pull-Up',                 sets:4, wid:31},
+      {n:'Hyperextension',          sets:3, wid:null,  q:'back extension hyperextension'},
+      {n:'Face Pull',               sets:3, wid:null,  q:'face pull'},
+    ]
+  },
+  {
+    id:'mon', label:'MON', full:'Monday', muscle:'Shoulders', icon:'⚡',
+    color:'#FFB800', rgb:'255,184,0', accent:'PRESS',
+    ex:[
+      {n:'Barbell Overhead Press',  sets:4, wid:72},
+      {n:'Dumbbell Shoulder Press', sets:3, wid:null,  q:'dumbbell shoulder press seated'},
+      {n:'Lateral Raise',           sets:4, wid:79},
+      {n:'Front Raise',             sets:3, wid:null,  q:'dumbbell front raise'},
+      {n:'Rear Delt Fly',           sets:3, wid:null,  q:'rear deltoid fly dumbbell'},
+      {n:'Arnold Press',            sets:3, wid:null,  q:'arnold press'},
+      {n:'Barbell Shrug',           sets:4, wid:null,  q:'barbell shrug trapezius'},
+      {n:'Cable Lateral Raise',     sets:3, wid:null,  q:'cable lateral raise'},
+    ]
+  },
+  {
+    id:'tue', label:'TUE', full:'Tuesday', muscle:'Legs', icon:'🦵',
+    color:'#00E676', rgb:'0,230,118', accent:'SQUAT',
+    ex:[
+      {n:'Barbell Squat',           sets:4, wid:111},
+      {n:'Leg Press',               sets:4, wid:105},
+      {n:'Dumbbell Lunge',          sets:3, wid:null,  q:'dumbbell lunge'},
+      {n:'Leg Extension',           sets:3, wid:104},
+      {n:'Seated Leg Curl',         sets:3, wid:null,  q:'seated leg curl hamstring'},
+      {n:'Romanian Deadlift',       sets:4, wid:null,  q:'romanian deadlift'},
+      {n:'Lying Leg Curl',          sets:3, wid:null,  q:'lying leg curl'},
+      {n:'Hack Squat',              sets:3, wid:null,  q:'hack squat machine'},
+    ]
+  },
+  {
+    id:'wed', label:'WED', full:'Wednesday', muscle:'Biceps + Triceps', icon:'🔥',
+    color:'#BF7FFF', rgb:'191,127,255', accent:'ARMS',
+    ex:[
+      {n:'Barbell Curl',            sets:4, wid:5},
+      {n:'Hammer Curl',             sets:3, wid:null,  q:'hammer curl dumbbell'},
+      {n:'Incline Dumbbell Curl',   sets:3, wid:null,  q:'incline dumbbell curl'},
+      {n:'Concentration Curl',      sets:3, wid:null,  q:'concentration curl bicep'},
+      {n:'Close-Grip Bench Press',  sets:4, wid:null,  q:'close grip bench press tricep'},
+      {n:'Skull Crusher',           sets:3, wid:119},
+      {n:'Cable Pushdown',          sets:3, wid:null,  q:'tricep cable pushdown rope'},
+      {n:'Overhead Tricep Extension',sets:3,wid:null,  q:'overhead tricep extension dumbbell'},
+    ]
+  },
+  {
+    id:'thu', label:'THU', full:'Thursday', muscle:'Abs + Calves', icon:'🎯',
+    color:'#FF6B35', rgb:'255,107,53', accent:'CORE',
+    ex:[
+      {n:'Crunch',                  sets:4, wid:null,  q:'crunch abs'},
+      {n:'Hanging Leg Raise',       sets:4, wid:null,  q:'hanging leg raise abs'},
+      {n:'Plank',                   sets:3, wid:null,  q:'plank core'},
+      {n:'Cable Crunch',            sets:3, wid:null,  q:'cable crunch kneeling'},
+      {n:'Mountain Climber',        sets:3, wid:null,  q:'mountain climber exercise'},
+      {n:'Standing Calf Raise',     sets:4, wid:null,  q:'standing calf raise machine'},
+      {n:'Seated Calf Raise',       sets:4, wid:null,  q:'seated calf raise machine'},
+      {n:'Donkey Calf Raise',       sets:3, wid:null,  q:'donkey calf raise'},
+    ]
+  },
+  {
+    id:'fri', label:'FRI', full:'Friday', muscle:'Rest', icon:'😴',
+    color:'#3a3a52', rgb:'58,58,82', accent:'REST',
+    isRest:true, ex:[]
+  },
+];
+
+/* ══════════════════════════
+   STATE
+══════════════════════════ */
+let activeIdx = 0;
+let sessionData = {};
+let openCards   = {};
+let imgCache    = {};      // key → [{url}] | null
+let carouselState = {};    // cardIdx → { imgs, cur }
+
+/* ══════════════════════════
+   PERSISTENCE
+══════════════════════════ */
+function loadAll() {
+  try { const r = localStorage.getItem('wt_en_v1'); if(r) sessionData = JSON.parse(r); } catch(e){}
+  try { const r = localStorage.getItem('wt_imgc_v1'); if(r) imgCache = JSON.parse(r); } catch(e){}
+}
+function persist() { try { localStorage.setItem('wt_en_v1', JSON.stringify(sessionData)); } catch(e){} }
+function saveSession() { persist(); toast('✓ Session saved'); }
+function resetDay() {
+  const d = DAYS[activeIdx];
+  if(!d.isRest){ delete sessionData[d.id]; openCards={}; persist(); renderDay(); toast('↺ Day reset'); }
+}
+
+/* ══════════════════════════
+   TOAST
+══════════════════════════ */
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'), 2400);
+}
+
+/* ══════════════════════════
+   THEME
+══════════════════════════ */
+function applyTheme(d) {
+  document.documentElement.style.setProperty('--day-c', d.color);
+  document.documentElement.style.setProperty('--day-r', d.rgb);
+  const accentWord = document.getElementById('accentWord');
+  if(accentWord) accentWord.textContent = d.accent;
+}
+
+/* ══════════════════════════
+   SESSION HELPERS
+══════════════════════════ */
+function getSet(dayId, ei, si) {
+  return sessionData[dayId]?.[ei]?.[si] || {w:'',r:'',done:false};
+}
+function setSet(dayId, ei, si, key, val) {
+  if(!sessionData[dayId]) sessionData[dayId]={};
+  if(!sessionData[dayId][ei]) sessionData[dayId][ei]={};
+  if(!sessionData[dayId][ei][si]) sessionData[dayId][ei][si]={w:'',r:'',done:false};
+  sessionData[dayId][ei][si][key]=val;
+  persist(); updateProgress(); syncCardDone(dayId, ei);
+}
+
+/* ══════════════════════════
+   PROGRESS
+══════════════════════════ */
+function updateProgress() {
+  const d = DAYS[activeIdx];
+  if(d.isRest){ applyProg(100); return; }
+  let tot=0, done=0;
+  d.ex.forEach((ex,ei)=>{
+    for(let s=0;s<ex.sets;s++){ tot++; if(getSet(d.id,ei,s).done) done++; }
+  });
+  applyProg(tot ? Math.round(done/tot*100) : 0);
+}
+function applyProg(p) {
+  document.getElementById('progFill').style.width = p+'%';
+  document.getElementById('progPct').textContent  = p+'%';
+}
+function syncCardDone(dayId, ei) {
+  const d = DAYS.find(x=>x.id===dayId); if(!d) return;
+  const allDone = Array.from({length:d.ex[ei].sets},(_,s)=>getSet(dayId,ei,s).done).every(Boolean);
+  const card = document.querySelector(`.ex-card[data-ei="${ei}"]`);
+  if(card){
+    card.classList.toggle('done', allDone);
+    const badge = card.querySelector('.ex-num-badge');
+    if(badge) badge.textContent = allDone ? '✓' : (ei+1);
+  }
+}
+
+/* ══════════════════════════
+   IMAGE FETCHING (wger.de)
+══════════════════════════ */
+async function fetchImgs(wid, query) {
+  const cacheKey = wid ? `id:${wid}` : `q:${query}`;
+  if(imgCache[cacheKey] !== undefined) return imgCache[cacheKey];
+
+  let baseId = wid;
+
+  if(!baseId) {
+    // Search by name
+    try {
+      const terms = [query, query.split(' ').slice(0,2).join(' ')];
+      for(const term of terms) {
+        const url = `https://wger.de/api/v2/exercise/?format=json&language=2&name=${encodeURIComponent(term)}&status=2&limit=6`;
+        const res = await fetch(url, {signal: AbortSignal.timeout(8000)});
+        if(!res.ok) continue;
+        const data = await res.json();
+        if(data.results && data.results.length > 0) {
+          baseId = data.results[0].exercise_base; break;
+        }
+      }
+    } catch(e) { /* network or timeout */ }
+  }
+
+  if(!baseId) { imgCache[cacheKey]=null; return null; }
+
+  try {
+    const res = await fetch(`https://wger.de/api/v2/exerciseimage/?format=json&exercise_base=${baseId}&limit=4`, {signal: AbortSignal.timeout(8000)});
+    if(!res.ok) throw new Error();
+    const data = await res.json();
+    const imgs = data.results?.map(i=>({url:i.image})) || [];
+    imgCache[cacheKey] = imgs.length ? imgs : null;
+    try { localStorage.setItem('wt_imgc_v1', JSON.stringify(imgCache)); } catch(e){}
+    return imgCache[cacheKey];
+  } catch(e) {
+    imgCache[cacheKey]=null;
+    return null;
+  }
+}
+
+/* ══════════════════════════
+   RENDER IMAGE PANEL
+══════════════════════════ */
+async function renderImgPanel(ei, wid, query) {
+  const panel = document.getElementById(`img-${ei}`);
+  const thumb = document.getElementById(`thumb-${ei}`);
+  if(!panel) return;
+
+  const imgs = await fetchImgs(wid, query);
+
+  // update thumbnail
+  if(thumb) {
+    if(imgs && imgs.length) {
+      thumb.innerHTML = `<img src="${imgs[0].url}" alt="" onerror="this.parentElement.innerHTML='<span class=thumb-icon>💪</span>'">`;
+    } else {
+      thumb.innerHTML = `<span class="thumb-icon">💪</span>`;
+    }
+  }
+
+  if(!imgs || !imgs.length) {
+    panel.innerHTML = `
+      <div class="img-state">
+        <span style="font-size:28px">🏋️</span>
+        <span>No image available for this exercise</span>
+      </div>`;
+    return;
+  }
+
+  carouselState[ei] = { imgs, cur: 0 };
+  renderCarousel(ei, panel);
+}
+
+function renderCarousel(ei, panel) {
+  const s = carouselState[ei]; if(!s) return;
+  const {imgs, cur} = s;
+  const multi = imgs.length > 1;
+  panel.innerHTML = `
+    <div class="carousel-wrap">
+      <img src="${imgs[cur].url}" alt="exercise demonstration"
+        onerror="this.parentElement.parentElement.innerHTML='<div class=img-state><span style=font-size:28px>🏋️</span><span>Image failed to load</span></div>'">
+      ${multi?`
+        <div class="carr-btns">
+          <button class="carr-btn" onclick="carNav(${ei},-1)" title="Previous">&#8249;</button>
+          <button class="carr-btn" onclick="carNav(${ei},1)" title="Next">&#8250;</button>
+        </div>
+        <div class="carr-dots">
+          ${imgs.map((_,i)=>`<button class="carr-dot ${i===cur?'on':''}" onclick="carSet(${ei},${i})"></button>`).join('')}
+        </div>
+      `:''}
+    </div>
+    <div class="img-credit">
+      <span>📸 Exercise demonstration</span>
+      <a href="https://wger.de" target="_blank" rel="noopener">Source: wger.de</a>
+    </div>
+  `;
+}
+
+window.carNav = (ei, dir) => {
+  const s = carouselState[ei]; if(!s) return;
+  s.cur = (s.cur + dir + s.imgs.length) % s.imgs.length;
+  const p = document.getElementById(`img-${ei}`); if(p) renderCarousel(ei,p);
+};
+window.carSet = (ei, idx) => {
+  const s = carouselState[ei]; if(!s) return;
+  s.cur = idx;
+  const p = document.getElementById(`img-${ei}`); if(p) renderCarousel(ei,p);
+};
+
+/* ══════════════════════════
+   WEEK STRIP
+══════════════════════════ */
+function renderWeekStrip() {
+  document.getElementById('weekStrip').innerHTML = DAYS.map((d,i)=>`
+    <button class="week-btn ${i===activeIdx?'active':''}"
+      style="--day-c:${d.color};--day-r:${d.rgb}"
+      onclick="switchDay(${i})">
+      <span class="wb-day">${d.label}</span>
+      <span class="wb-icon">${d.icon}</span>
+      <span class="wb-muscle">${d.muscle}</span>
+    </button>
+  `).join('');
+}
+
+/* ══════════════════════════
+   RENDER DAY
+══════════════════════════ */
+function renderDay() {
+  const d = DAYS[activeIdx];
+  applyTheme(d);
+  renderWeekStrip();
+  const cont = document.getElementById('dayContent');
+
+  if(d.isRest) {
+    applyProg(100);
+    cont.innerHTML = `
+      <div class="session-hero" style="border-color:rgba(${d.rgb},.18)" data-num="${d.accent}">
+        <span class="hero-icon">${d.icon}</span>
+        <div class="hero-text">
+          <div class="hero-day">${d.full}</div>
+          <div class="hero-muscle" style="color:#fff">${d.muscle}</div>
+        </div>
+      </div>
+      <div class="rest-wrap">
+        <span class="rest-icon">😴</span>
+        <h2>Rest Day</h2>
+        <p>Muscles grow during recovery, not during training.<br>
+        Sleep 8h • Stay hydrated • Hit your protein goal</p>
+      </div>`;
+    return;
+  }
+
+  updateProgress();
+  const totalSets = d.ex.reduce((a,e)=>a+e.sets,0);
+
+  cont.innerHTML = `
+    <div class="session-hero" data-num="${d.accent}">
+      <span class="hero-icon">${d.icon}</span>
+      <div class="hero-text">
+        <div class="hero-day">${d.full}</div>
+        <div class="hero-muscle">${d.muscle}</div>
+        <div class="hero-tags">
+          <span class="hero-tag">${d.ex.length} exercises</span>
+          <span class="hero-tag">${totalSets} total sets</span>
+        </div>
+      </div>
+    </div>
+    <div class="ex-list" id="exList"></div>
+  `;
+
+  const list = document.getElementById('exList');
+
+  d.ex.forEach((ex, ei) => {
+    const allDone = Array.from({length:ex.sets},(_,s)=>getSet(d.id,ei,s).done).every(Boolean);
+    const isOpen  = !!openCards[ei];
+    const cached  = imgCache[ex.wid ? `id:${ex.wid}` : `q:${ex.q||ex.n}`];
+
+    // prev log string
+    const prevSets = sessionData[d.id]?.[ei];
+    let prevLog = null;
+    if(prevSets) {
+      const entries = Object.values(prevSets).filter(s=>s.w||s.r);
+      if(entries.length) prevLog = entries.map((e,i)=>`Set ${i+1}: ${e.w||'—'}kg × ${e.r||'—'}`).join('  ·  ');
+    }
+
+    const setRows = Array.from({length:ex.sets},(_,si)=>{
+      const sv = getSet(d.id,ei,si);
+      return `
+        <div class="set-row ${sv.done?'done-row':''}" id="row${ei}_${si}">
+          <div class="set-n">S${si+1}</div>
+          <input class="set-inp" type="number" min="0" step="0.5" placeholder="kg"
+            value="${sv.w}" oninput="onInput('${d.id}',${ei},${si},'w',this.value)">
+          <input class="set-inp" type="number" min="0" placeholder="reps"
+            value="${sv.r}" oninput="onInput('${d.id}',${ei},${si},'r',this.value)">
+          <button class="check-btn ${sv.done?'checked':''}" id="chk${ei}_${si}"
+            onclick="toggleDone('${d.id}',${ei},${si})">
+            ${sv.done?'✓':'○'}
+          </button>
+        </div>`;
+    }).join('');
+
+    // thumb html
+    let thumbHtml;
+    if(cached && cached.length) {
+      thumbHtml = `<img src="${cached[0].url}" alt="" onerror="this.parentElement.innerHTML='<span class=thumb-icon>💪</span>'">`;
+    } else if(cached === null) {
+      thumbHtml = `<span class="thumb-icon">💪</span>`;
+    } else {
+      thumbHtml = `<div class="thumb-spin"></div>`;
+    }
+
+    const card = document.createElement('div');
+    card.className = `ex-card ${allDone?'done':''} ${isOpen?'open':''}`;
+    card.dataset.ei = ei;
+    card.style.animationDelay = (ei*.04)+'s';
+    card.innerHTML = `
+      <div class="ex-header" onclick="toggleCard(${ei})">
+        <div class="ex-thumb" id="thumb-${ei}">${thumbHtml}</div>
+        <div class="ex-num-badge">${allDone?'✓':(ei+1)}</div>
+        <div class="ex-title-wrap">
+          <div class="ex-name">${ex.n}</div>
+          <div class="ex-meta">${ex.sets} sets · tap to expand</div>
+        </div>
+        <div class="ex-chevron">▼</div>
+      </div>
+      <div class="ex-body">
+        <div class="img-panel" id="img-${ei}">
+          <div class="img-state">
+            <div class="panel-spin"></div>
+            <span>Loading exercise image…</span>
+          </div>
+        </div>
+        <div class="sets-section">
+          <div class="sets-head">
+            <span>Set</span><span>Weight (kg)</span><span>Reps</span><span>✓</span>
+          </div>
+          ${setRows}
+          ${prevLog?`<div class="prev-log">Previous: <strong>${prevLog}</strong></div>`:''}
+        </div>
+      </div>
+    `;
+    list.appendChild(card);
+
+    // eagerly load thumb from cache / lazy load
+    if(!cached) {
+      const qKey = ex.wid ? `id:${ex.wid}` : `q:${ex.q||ex.n}`;
+      fetchImgs(ex.wid, ex.q||ex.n).then(imgs=>{
+        const th = document.getElementById(`thumb-${ei}`);
+        if(th) {
+          if(imgs && imgs.length) th.innerHTML = `<img src="${imgs[0].url}" alt="" onerror="this.parentElement.innerHTML='<span class=thumb-icon>💪</span>'">`;
+          else th.innerHTML = `<span class="thumb-icon">💪</span>`;
+        }
+      });
+    }
+
+    // if already open, render image now
+    if(isOpen) renderImgPanel(ei, ex.wid, ex.q||ex.n);
+  });
+}
+
+/* ══════════════════════════
+   INTERACTIONS
+══════════════════════════ */
+function switchDay(idx) {
+  activeIdx = idx; openCards = {}; carouselState = {};
+  renderDay(); window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function toggleCard(ei) {
+  openCards[ei] = !openCards[ei];
+  const card = document.querySelector(`.ex-card[data-ei="${ei}"]`);
+  if(card) {
+    card.classList.toggle('open', openCards[ei]);
+    if(openCards[ei]) {
+      const d = DAYS[activeIdx];
+      renderImgPanel(ei, d.ex[ei].wid, d.ex[ei].q || d.ex[ei].n);
+    }
+  }
+}
+
+function onInput(dayId, ei, si, key, val) {
+  setSet(dayId, ei, si, key, val);
+}
+
+function toggleDone(dayId, ei, si) {
+  const cur = getSet(dayId,ei,si).done;
+  setSet(dayId, ei, si, 'done', !cur);
+  const btn = document.getElementById(`chk${ei}_${si}`);
+  const row = document.getElementById(`row${ei}_${si}`);
+  if(btn){ btn.classList.toggle('checked',!cur); btn.textContent=!cur?'✓':'○'; }
+  if(row) row.classList.toggle('done-row',!cur);
+}
+
+/* ══════════════════════════
+   TODAY BADGE
+══════════════════════════ */
+function setTodayBadge() {
+  const days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const d = new Date();
+  document.getElementById('todayBadge').textContent =
+    days[d.getDay()] + ' · ' + d.toLocaleDateString('en-US',{month:'short',day:'numeric'});
+}
+
+/* ══════════════════════════
+   BOOT
+══════════════════════════ */
+loadAll();
+setTodayBadge();
+
+// map JS day → tab index (JS: 0=Sun,1=Mon,...,6=Sat)
+const dayMap = {6:0, 0:1, 1:2, 2:3, 3:4, 4:5, 5:6};
+const jd = new Date().getDay();
+if(dayMap[jd] !== undefined) activeIdx = dayMap[jd];
+
+renderDay();
+</script>
+</body>
+</html>
